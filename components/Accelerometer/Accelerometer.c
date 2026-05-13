@@ -72,6 +72,9 @@ void accelerometer_init(void)
 #define SENSITIVITY     127.0f
 #define MAX_DELTA       150
 
+
+#define SENSOR_MAX 1.0f
+
 static int clamp(int v)
 {
     if (v > MAX_DELTA) return MAX_DELTA;
@@ -130,13 +133,52 @@ void accelerometer_get_motion(mouse_motion_t *motion)
 
 }
 
+#define DEBUG
 
-void accelerometer_get_position(mouse_motion_t *motion)
+void accelerometer_get_position(mouse_pos_t *motion)
 {
- 
+    if (!accelerometer_initialized) {
+        motion->x = 0;
+        motion->y = 0;
+        return;
+    }
+    
+    accel_data_t a;
+    accelerometer_read(&a);
+    
+    
+    //Left -x
+    //Right +x
+    //Down +y
+    //Up -y
 
+
+    float x = a.ax;   // rotate board = horizontal motion
+    float y = a.ay;  // forward/back = vertical motion
+
+    if (x < -1) x = -1;
+    if (x > 1) x = 1;
+    if (y < -1) y = -1;
+    if (y > 1) y = 1;
+
+    x = (x + 1) / 2;
+    y = (y + 1) / 2;
+
+    int nx = (x * 32767) / SENSOR_MAX;
+    int ny = (y * 32767) / SENSOR_MAX;
+
+
+
+    motion->x = nx;
+    motion->y = ny;
+
+#ifdef DEBUG
+    vTaskDelay(50 / portTICK_PERIOD_MS);
+    ESP_LOGI(TAG, "X: %.6f, Y: %.6f, PX: %d, PY: %d", a.ax, a.ay, nx, ny);  
+#endif
 }
 
+// reading: ax, ay, az
 
 
 void accelerometer_read(accel_data_t *out)

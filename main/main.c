@@ -167,17 +167,17 @@ static void gap_event_handler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param
 
 void hid_demo_task(void *pvParameters)
 {
-    mouse_motion_t motion;
+    mouse_pos_t motion;
     while (1) {
         vTaskDelay(20 / portTICK_PERIOD_MS);
-        accelerometer_get_motion(&motion);
+        accelerometer_get_position(&motion);
         if (sec_conn) {
             // Move mouse right
             esp_hidd_send_mouse_value(
                 hid_conn_id,
                 0x00,   // no buttons
-                -motion.dy,     // dx
-                motion.dx
+                motion.x,     // dx
+                motion.y
             );
         }
     }
@@ -249,5 +249,5 @@ void app_main(void)
     esp_ble_gap_set_security_param(ESP_BLE_SM_SET_INIT_KEY, &init_key, sizeof(uint8_t));
     esp_ble_gap_set_security_param(ESP_BLE_SM_SET_RSP_KEY, &rsp_key, sizeof(uint8_t));
 
-    xTaskCreate(&hid_demo_task, "hid_task", 2048, NULL, 5, NULL);
+    xTaskCreate(&hid_demo_task, "hid_task", 8192, NULL, 5, NULL);
 }

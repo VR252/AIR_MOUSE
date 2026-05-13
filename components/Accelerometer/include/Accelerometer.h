@@ -14,10 +14,16 @@ typedef struct {
     int dy;
 } mouse_motion_t;
 
+typedef struct {
+    int x;
+    int y;
+} mouse_pos_t;
+
 
 void accelerometer_init(void);
 void accelerometer_read(accel_data_t *out);
 void accelerometer_get_motion(mouse_motion_t *motion);
+void accelerometer_get_position(mouse_pos_t *motion);
 
 #endif
 
