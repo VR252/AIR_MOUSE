@@ -10,9 +10,12 @@
 #define I2C_FREQ_HZ     400000
 #define MPU_ADDR        0x69    // AD0 HIGH; use 0x68 if AD0 is LOW
 
+#define REG_CONFIG          0x1A
+#define REG_GYRO_CONFIG     0x1B
 #define REG_PWR_MGMT_1      0x6B
 #define REG_ACCEL_XOUT_H    0x3B
-#define MPU6050_LSB_PER_G   16384.0f   // ±2g range: 16384 LSB/g
+#define MPU6050_LSB_PER_G   16384.0f   // ±2g range
+#define MPU6050_GYRO_LSB    131.0f     // ±250 deg/s range
 
 static const char *TAG = "IMU_DRV";
 static i2c_master_bus_handle_t bus_handle;
@@ -53,6 +56,22 @@ esp_err_t accelerometer_init(void)
         return ret;
     }
 
+    // DLPF_CFG=3: 44 Hz bandwidth — attenuates vibration without adding meaningful lag at 50 Hz poll
+    uint8_t dlpf_cmd[2] = { REG_CONFIG, 0x03 };
+    ret = i2c_master_transmit(dev_handle, dlpf_cmd, 2, pdMS_TO_TICKS(100));
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to set DLPF: %s", esp_err_to_name(ret));
+        return ret;
+    }
+
+    // FS_SEL=0: ±250 deg/s gyro range (131 LSB per deg/s)
+    uint8_t gyro_cmd[2] = { REG_GYRO_CONFIG, 0x00 };
+    ret = i2c_master_transmit(dev_handle, gyro_cmd, 2, pdMS_TO_TICKS(100));
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to set gyro config: %s", esp_err_to_name(ret));
+        return ret;
+    }
+
     ESP_LOGI(TAG, "MPU6050 initialized successfully");
     return ESP_OK;
 }
@@ -60,22 +79,30 @@ esp_err_t accelerometer_init(void)
 esp_err_t accelerometer_read(accel_data_t *out)
 {
     uint8_t reg = REG_ACCEL_XOUT_H;
-    uint8_t raw[6];
+    // 14 bytes: ACCEL_X/Y/Z (6) + TEMP (2) + GYRO_X/Y/Z (6)
+    uint8_t raw[14];
 
     // Timeout extended to 200ms to tolerate BLE stack interrupt spikes on the I2C bus
-    esp_err_t err = i2c_master_transmit_receive(dev_handle, &reg, 1, raw, 6, pdMS_TO_TICKS(200));
+    esp_err_t err = i2c_master_transmit_receive(dev_handle, &reg, 1, raw, 14, pdMS_TO_TICKS(200));
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "I2C read failed: %s", esp_err_to_name(err));
         return err;
     }
 
-    int16_t ax = (int16_t)((raw[0] << 8) | raw[1]);
-    int16_t ay = (int16_t)((raw[2] << 8) | raw[3]);
-    int16_t az = (int16_t)((raw[4] << 8) | raw[5]);
+    int16_t ax = (int16_t)((raw[0]  << 8) | raw[1]);
+    int16_t ay = (int16_t)((raw[2]  << 8) | raw[3]);
+    int16_t az = (int16_t)((raw[4]  << 8) | raw[5]);
+    // raw[6..7] = temperature, skipped
+    int16_t gx = (int16_t)((raw[8]  << 8) | raw[9]);
+    int16_t gy = (int16_t)((raw[10] << 8) | raw[11]);
+    int16_t gz = (int16_t)((raw[12] << 8) | raw[13]);
 
     out->ax = ax / MPU6050_LSB_PER_G;
     out->ay = ay / MPU6050_LSB_PER_G;
     out->az = az / MPU6050_LSB_PER_G;
+    out->gx = gx / MPU6050_GYRO_LSB;
+    out->gy = gy / MPU6050_GYRO_LSB;
+    out->gz = gz / MPU6050_GYRO_LSB;
 
     return ESP_OK;
 }
