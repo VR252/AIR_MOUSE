@@ -147,6 +147,8 @@ static void mouse_report_task(void *pvParameters)
     accel_data_t accel;
     mouse_abs_pos_t pos;
 
+    mouse_input_init();
+
     while (1) {
         vTaskDelay(pdMS_TO_TICKS(MOUSE_POLL_INTERVAL_MS));
 
@@ -154,7 +156,9 @@ static void mouse_report_task(void *pvParameters)
             continue;
         }
 
-        mouse_input_get_position(&accel, &pos);
+        if (!mouse_input_update(&accel, &pos)) {
+            continue;  // still in 1-second calibration window
+        }
 
         if (sec_conn) {
             esp_hidd_send_mouse_value(hid_conn_id, 0x00, pos.x, pos.y);
