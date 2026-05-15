@@ -8,8 +8,8 @@
 #define SDA_PIN         21
 #define SCL_PIN         22
 #define I2C_FREQ_HZ     400000
-#define MPU_ADDR        0x69    // AD0 HIGH; use 0x68 if AD0 is LOW
-
+#define MPU_ADDR        0x69    //  use 0x69 if AD0 is high, 0x68 if AD0 is low 
+                                                   
 #define REG_CONFIG          0x1A
 #define REG_GYRO_CONFIG     0x1B
 #define REG_PWR_MGMT_1      0x6B
@@ -23,8 +23,11 @@ static i2c_master_dev_handle_t dev_handle;
 
 esp_err_t accelerometer_init(void)
 {
-    esp_err_t ret;
+    vTaskDelay(pdMS_TO_TICKS(100));
+    
 
+
+    esp_err_t ret;
     i2c_master_bus_config_t bus_cfg = {
         .i2c_port = I2C_PORT,
         .sda_io_num = SDA_PIN,
@@ -39,7 +42,9 @@ esp_err_t accelerometer_init(void)
         return ret;
     }
 
+
     i2c_device_config_t dev_cfg = {
+        .dev_addr_length = I2C_ADDR_BIT_LEN_7,
         .device_address = MPU_ADDR,
         .scl_speed_hz = I2C_FREQ_HZ,
     };
@@ -50,7 +55,7 @@ esp_err_t accelerometer_init(void)
     }
 
     uint8_t wake_cmd[2] = { REG_PWR_MGMT_1, 0x00 };
-    ret = i2c_master_transmit(dev_handle, wake_cmd, 2, pdMS_TO_TICKS(100));
+    ret = i2c_master_transmit(dev_handle, wake_cmd, 2, pdMS_TO_TICKS(200));
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "Failed to wake MPU6050: %s", esp_err_to_name(ret));
         return ret;

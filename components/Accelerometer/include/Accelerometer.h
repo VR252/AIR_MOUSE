@@ -4,12 +4,9 @@
 #include "esp_err.h"
 
 typedef struct {
-    float ax;   // g
-    float ay;   // g
-    float az;   // g
-    float gx;   // deg/s
-    float gy;   // deg/s
-    float gz;   // deg/s
+    float ax, ay, az;  // g
+    float gx, gy, gz;  // deg/s
+    float mx, my, mz;  // µT (after sensitivity adjustment)
 } accel_data_t;
 
 esp_err_t accelerometer_init(void);

@@ -122,7 +122,7 @@ void esp_hidd_send_mouse_value(uint16_t conn_id, uint8_t mouse_button, uint16_t 
 {
     uint8_t buffer[HID_MOUSE_IN_RPT_LEN];
 
-    buffer[0] = 0;
+    buffer[0] = mouse_button;
     buffer[1] = x & 0xFF;
     buffer[2] = (x >> 8) & 0xFF;
     buffer[3] = y & 0xFF;

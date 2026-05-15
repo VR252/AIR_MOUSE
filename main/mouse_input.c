@@ -23,6 +23,9 @@ static int      s_sample_count;
 // Stored as conjugate (= inverse for unit quaternion) so multiplication is cheaper
 static float s_qref0, s_qref1, s_qref2, s_qref3;
 
+static float s_gbias_x, s_gbias_y, s_gbias_z;
+static float s_gyro_sum_x, s_gyro_sum_y, s_gyro_sum_z;
+
 static float clamp_f(float v, float lo, float hi)
 {
     return v < lo ? lo : v > hi ? hi : v;
@@ -32,20 +35,37 @@ void mouse_input_init(void)
 {
     mahony_init(&s_filter);
     s_sample_count = 0;
+    s_gbias_x = 0.0f; s_gbias_y = 0.0f; s_gbias_z = 0.0f;
+    s_gyro_sum_x = 0.0f; s_gyro_sum_y = 0.0f; s_gyro_sum_z = 0.0f;
 }
 
+/**
+ * Feed one sensor sample. Returns true (and fills *out) once the 1-second
+ * calibration window is complete; returns false while still warming up.
+ * @param accel_data_t imu data
+ * @param out updated mouse position struct
+ * @returns true - success false - failure
+ */
 bool mouse_input_update(const accel_data_t *accel, mouse_abs_pos_t *out)
 {
+    s_gyro_sum_x += accel->gx;
+    s_gyro_sum_y += accel->gy;
+    s_gyro_sum_z += accel->gz;
+
     mahony_update(&s_filter,
-                  accel->gx * DEG_TO_RAD,
-                  accel->gy * DEG_TO_RAD,
-                  accel->gz * DEG_TO_RAD,
-                  accel->ax, accel->ay, accel->az,
+                  (-accel->gx - s_gbias_x) * DEG_TO_RAD,
+                  (accel->gy  - s_gbias_y) * DEG_TO_RAD,
+                  (accel->gz  - s_gbias_z) * DEG_TO_RAD,
+                  accel->ax, -accel->ay, accel->az,
                   DT);
 
     s_sample_count++;
 
     if (s_sample_count == CALIB_SAMPLES) {
+        s_gbias_x = s_gyro_sum_x / CALIB_SAMPLES;
+        s_gbias_y = s_gyro_sum_y / CALIB_SAMPLES;
+        s_gbias_z = s_gyro_sum_z / CALIB_SAMPLES;
+
         // Latch the conjugate of the current orientation as the pointing reference.
         // Hold the remote at the screen centre during this boot window.
         s_qref0 =  s_filter.q0;
