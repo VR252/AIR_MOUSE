@@ -82,7 +82,8 @@ bool mouse_input_update(const accel_data_t *accel, mouse_abs_pos_t *out)
 
     float fov_rad = FOV_DEG * DEG_TO_RAD;
     float nx = clamp_f((-yaw  / fov_rad) * 0.5f + 0.5f, 0.0f, 1.0f);
-    float ny = clamp_f(( roll / fov_rad) * 0.5f + 0.5f, 0.0f, 1.0f);
+    // Negated: HID absolute Y grows downward, but tilting up increases roll
+    float ny = clamp_f((-roll / fov_rad) * 0.5f + 0.5f, 0.0f, 1.0f);
 
     out->x = (uint16_t)(nx * HID_ABS_MAX);
     out->y = (uint16_t)(ny * HID_ABS_MAX);
